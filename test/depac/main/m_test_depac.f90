@@ -31,10 +31,35 @@ contains
 
       testsuite = [ &
          new_unittest("test_missing_input", test_missing_input), &
-         new_unittest("test_depac_calc", test_depac_calc) &
+         new_unittest("test_depac_calc", test_depac_calc), &
+         new_unittest("test_reinitialize_defaults", test_reinitialize_defaults), &
+         new_unittest("test_rebuild_default_setup", test_rebuild_default_setup), &
+         new_unittest("test_preallocated_default_setup", test_preallocated_default_setup) &
          ]
 
    end subroutine collect_depac_tests
+
+   subroutine test_reinitialize_defaults(error)
+      type(error_type), allocatable, intent(out) :: error
+
+      call init_default_depac_config_rivm()
+      call test_depac_calc(error)
+   end subroutine test_reinitialize_defaults
+
+   subroutine test_rebuild_default_setup(error)
+      type(error_type), allocatable, intent(out) :: error
+
+      call init_default_depac_config_rivm()
+      deallocate(default_depac_setup)
+      call test_depac_calc(error)
+   end subroutine test_rebuild_default_setup
+
+   subroutine test_preallocated_default_setup(error)
+      type(error_type), allocatable, intent(out) :: error
+
+      allocate(default_depac_setup(1,1))
+      call test_depac_calc(error)
+   end subroutine test_preallocated_default_setup
 
    subroutine test_depac_calc(error)
       type(error_type), allocatable, intent(out) :: error

@@ -128,7 +128,7 @@ contains
          ], [6, 9]))
       ! This subroutine can be used to initialize any additional data structures
       ! or perform checks on the default configuration if needed.
-      allocate(default_components(6))
+      if (.not. allocated(default_components)) allocate(default_components(6))
 
       default_components = [ &
          make_depac_component( &
@@ -181,7 +181,7 @@ contains
          rsoil_wet = -999.0) &
          ]
 
-      allocate(default_land_uses(9))
+      if (.not. allocated(default_land_uses)) allocate(default_land_uses(9))
 
 
 
@@ -350,7 +350,10 @@ contains
          vpd_min = -999.0)) &
          ]
 
-      allocate(default_depac_setup(9, 6))
+      if (allocated(default_depac_setup)) then
+         if (any(shape(default_depac_setup) /= [9, 6])) deallocate(default_depac_setup)
+      end if
+      if (.not. allocated(default_depac_setup)) allocate(default_depac_setup(9, 6))
 
 
       do i = 1, 9
