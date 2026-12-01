@@ -20,7 +20,7 @@ contains
    pure logical function missing_real(x)
       real, intent(in) :: x
       real, parameter :: EPS = 1.0e-5
-      missing_real = (abs(x + 999.) <= EPS)
+      missing_real = (abs(x + 999.0) <= EPS)
    end function missing_real
 
    pure logical function missing_int(x)

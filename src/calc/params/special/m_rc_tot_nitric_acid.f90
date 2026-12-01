@@ -37,7 +37,7 @@ contains
        type is (depac_setup)
          if (ctx%meteo%t < -5.0 .and. ctx%meteo%nwet == 9) then
             ! T < 5 C and snow:
-            ctx%output%rc_tot = 50.
+            ctx%output%rc_tot = 50.0
          else
             ! all other circumstances:
             ctx%output%rc_tot = 10.0
