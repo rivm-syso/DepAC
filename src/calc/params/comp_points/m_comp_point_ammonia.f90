@@ -58,7 +58,7 @@ contains
             tfac = (2.75e15/tk)*exp(-1.04e4/tk)
 
             ! Stomatal compensation point:
-            if (ctx%has_leaves .and. comp_point%c_ave_nh3 > 0.) then
+            if (ctx%has_leaves .and. comp_point%c_ave_nh3 > 0.0) then
                gamma_stom = lu_conf%gamma_stom_c_fac * comp_point%c_ave_nh3 * &
                   4.7 * exp(-0.071*meteo%t)
 
@@ -69,17 +69,17 @@ contains
 
             ! External leaf compensation point:
             if (ctx%has_vegetation .and. &
-               comp_point%c_ave_nh3 > 0. .and. &
-               comp_point%c_ave_so2 > 0.) then
+               comp_point%c_ave_nh3 > 0.0 .and. &
+               comp_point%c_ave_so2 > 0.0) then
 
-               gamma_w = -850. + 1840. * comp_point%c_nh3 * exp(-0.11*meteo%t)
-               co_dep_fac = 1.12 - 1.32 * ((comp_point%c_ave_so2/64.) / &
-                  (comp_point%c_ave_nh3/17.))
+               gamma_w = -850.0 + 1840.0 * comp_point%c_nh3 * exp(-0.11*meteo%t)
+               co_dep_fac = 1.12 - 1.32 * ((comp_point%c_ave_so2/64.0) / &
+                  (comp_point%c_ave_nh3/17.0))
                co_dep_fac = max(0.0, co_dep_fac)
                gamma_w = co_dep_fac * gamma_w
                cw = max(0.0, gamma_w*tfac)
             else if (ctx%has_vegetation) then
-               gamma_w = -850. + 1840. * comp_point%c_nh3 * exp(-0.11*meteo%t)
+               gamma_w = -850.0 + 1840.0 * comp_point%c_nh3 * exp(-0.11*meteo%t)
                cw = max(0.0, gamma_w*tfac)
             else
                cw = 0.0

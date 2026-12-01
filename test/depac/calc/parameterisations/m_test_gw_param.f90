@@ -92,8 +92,8 @@ contains
       ! ! Test: has_vegetation true, nwet = 0
       ctx%has_vegetation = .true.
       ctx%meteo%nwet = 0
-      ctx%meteo%t = 0.
-      ctx%meteo%rh = 80.
+      ctx%meteo%t = 0.0
+      ctx%meteo%rh = 80.0
       ctx%state%comp_point%iratns = 1
 
       allocate(gw_so2_f, source=gw_so2())
@@ -101,14 +101,14 @@ contains
       call check(error, gw, 1.0227e-2, message="gw_so2 with nwet=0 failed", thr=1.0e-5)
       if (allocated(error)) return
       ! Test: rh > 81.3
-      ctx%meteo%rh = 90.
+      ctx%meteo%rh = 90.0
       gw = gw_so2_f%apply(setup, ctx)
       call check(error, gw, 5.58799e-2, &
          message="gw_so2 with nwet=0 and rh > 81.3 failed", thr=1.0e-5)
       if (allocated(error)) return
 
       ! Test: T < -1
-      ctx%meteo%t = -2.
+      ctx%meteo%t = -2.0
       gw = gw_so2_f%apply(setup, ctx)
       call check(error, gw, 5e-3, &
          message="gw_so2 with nwet=0 and T < -1 failed", thr=1.0e-5)
@@ -157,7 +157,7 @@ contains
       ctx%has_vegetation = .true.
       ctx%state%sai = 0.6
       setup%config%sai_grass_haarweg = 0.5 ! typical value for test
-      ctx%meteo%rh = 80.
+      ctx%meteo%rh = 80.0
       ctx%meteo%tsurf = 0.1
 
       allocate(gw_nh3_sutton_f, source=gw_nh3_sutton())

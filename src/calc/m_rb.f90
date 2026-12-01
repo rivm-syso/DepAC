@@ -48,7 +48,7 @@ contains
 
       rb = 5.0 / ctx%meteo%ust
 
-      rb = rb*(thk/setup%component%diffc)**.67
+      rb = rb*(thk/setup%component%diffc)**0.67
 
    end function depac_calc_rb_hicks
 

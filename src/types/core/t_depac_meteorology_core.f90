@@ -31,7 +31,7 @@ module t_depac_meteorology_core
       real :: tsurf = -999.0
       real :: rh = -999.0
       real :: glrad = -999.0
-      real :: pres_0 = 101500.
+      real :: pres_0 = 101500.0
       real :: ws10 = -999.0
       integer :: nwet = -999
       real :: ust = -999.0
