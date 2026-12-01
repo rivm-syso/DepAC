@@ -91,14 +91,14 @@ contains
       real :: pres
       pres = meteo%pres_0
       ! Calculate visible (PAR) direct beam radiation
-      rdu = 600. * exp(-0.185 * (pres / meteo%pres_0) / meteo%sinphi) * meteo%sinphi
+      rdu = 600.0 * exp(-0.185 * (pres / meteo%pres_0) / meteo%sinphi) * meteo%sinphi
       ! Calculate potential visible diffuse radiation
-      rdv = 0.4 * (600. - rdu) * meteo%sinphi
+      rdv = 0.4 * (600.0 - rdu) * meteo%sinphi
       ! Calculate the water absorption in the-near infrared
-      ww = 1320 * 10 ** (-1.195 + 0.4459 * log10(1. / meteo%sinphi) - &
-         0.0345 * (log10(1. / meteo%sinphi)) ** 2)
+      ww = 1320 * 10 ** (-1.195 + 0.4459 * log10(1.0 / meteo%sinphi) - &
+         0.0345 * (log10(1.0 / meteo%sinphi)) ** 2)
       ! Calculate potential direct beam near-infrared radiation
-      rdm = (720. * exp(-0.06 * (pres / meteo%pres_0) / meteo%sinphi) - ww) * meteo%sinphi
+      rdm = (720.0 * exp(-0.06 * (pres / meteo%pres_0) / meteo%sinphi) - ww) * meteo%sinphi
       ! Calculate potential diffuse near-infrared radiation
       rdn = 0.6 * (720 - rdm - ww) * meteo%sinphi
       ! Compute visible and near-infrared radiation
@@ -142,7 +142,7 @@ contains
       associate(stom_par  => setup%land_use%stom_par, state => ctx%state, meteo => ctx%meteo)
 
          ! Check whether vegetation is present:
-         if (ctx%has_vegetation) THEN
+         if (ctx%has_vegetation) then
 
             sinphi = meteo%sinphi
             ! Correction for very low solar elevation
@@ -174,8 +174,8 @@ contains
 
 
             ! Correction factor for radiation (Emberson)
-            F_light = (LAIsun*(1 - exp(-1.*stom_par%alpha*PARsun)) + &
-               LAIshade*(1 - exp(-1.*stom_par%alpha*PARshade)))/state%lai
+            F_light = (LAIsun*(1 - exp(-1.0*stom_par%alpha*PARsun)) + &
+               LAIshade*(1 - exp(-1.0*stom_par%alpha*PARshade)))/state%lai
 
             F_light = max(F_light, stom_par%F_min)
             ! Temperature influence
@@ -184,13 +184,13 @@ contains
                ((stom_par%Tmax-meteo%t)/(stom_par%Tmax-stom_par%Topt))**bt
             F_temp = max(F_temp, stom_par%F_min)
             ! Vapour pressure deficit influence
-            F_vpd = min(1.,((1.-stom_par%F_min)*(stom_par%vpd_min-vpd)/ &
+            F_vpd = min(1.0,((1.0-stom_par%F_min)*(stom_par%vpd_min-vpd)/ &
                (stom_par%vpd_min-stom_par%vpd_max) + stom_par%F_min ))
             F_vpd = max(F_vpd, stom_par%F_min)
             ! Water potential influence (currently set to 1)
-            F_swp = 1.
+            F_swp = 1.0
             ! Phenology influence (currently set to 1)
-            F_phen = 1.
+            F_phen = 1.0
             ! Evaluate total stomatal conductance
             F_env = F_temp*F_vpd*F_swp
             F_env = max(F_env, stom_par%F_min)

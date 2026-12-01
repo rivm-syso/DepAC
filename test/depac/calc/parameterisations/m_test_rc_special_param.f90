@@ -88,28 +88,28 @@ contains
 
       ! Test 1: ipar_snow = 1, should return constant value
       setup%component%ipar_snow = 1
-      setup%config%rssnow = 150.
+      setup%config%rssnow = 150.0
       call rc_special_f%apply(setup, ctx, ready)
-      call check(error, ctx%output%rc_tot, 150., "ipar_snow=1 test failed", thr=1.0e-5)
+      call check(error, ctx%output%rc_tot, 150.0, "ipar_snow=1 test failed", thr=1.0e-5)
       if (allocated(error)) return
 
       ! Test 2: ipar_snow = 2, t < -1, should return 500
       setup%component%ipar_snow = 2
       ctx%meteo%t = -2.0
       call rc_special_f%apply(setup, ctx, ready)
-      call check(error, ctx%output%rc_tot, 500., "ipar_snow=2, t<-1 test failed", thr=1.0e-5)
+      call check(error, ctx%output%rc_tot, 500.0, "ipar_snow=2, t<-1 test failed", thr=1.0e-5)
       if (allocated(error)) return
 
       ! Test 3: ipar_snow = 2, t > 1, should return 70
       ctx%meteo%t = 2.0
       call rc_special_f%apply(setup, ctx, ready)
-      call check(error, ctx%output%rc_tot, 70., "ipar_snow=2, t>1 test failed", thr=1.0e-5)
+      call check(error, ctx%output%rc_tot, 70.0, "ipar_snow=2, t>1 test failed", thr=1.0e-5)
       if (allocated(error)) return
 
       ! Test 4: ipar_snow = 2, -1 <= t <= 1, should return 70*(2-t)
       ctx%meteo%t = 0.0
       call rc_special_f%apply(setup, ctx, ready)
-      call check(error, ctx%output%rc_tot, 140., "ipar_snow=2, -1<=t<=1 test failed", thr=1.0e-5)
+      call check(error, ctx%output%rc_tot, 140.0, "ipar_snow=2, -1<=t<=1 test failed", thr=1.0e-5)
       if (allocated(error)) return
 
       ! test 5: invalid ipar_snow value, should set error
@@ -260,10 +260,10 @@ contains
 
       ctx%meteo%nwet = 9
       setup%component%ipar_snow = 1
-      setup%config%rssnow = 150.
+      setup%config%rssnow = 150.0
       call rc_special_f%apply(setup, ctx, ready)
 
-      call check(error, ctx%output%rc_tot, 150., "we expected the rc_snow routine", thr=1.0e-5)
+      call check(error, ctx%output%rc_tot, 150.0, "we expected the rc_snow routine", thr=1.0e-5)
       if (allocated(error)) return
 
    end subroutine test_rc_tot_nitric_oxide

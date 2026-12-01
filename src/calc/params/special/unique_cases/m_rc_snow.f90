@@ -50,12 +50,12 @@ contains
           case (1)
             rc_tot = setup%config%rssnow
           case (2)
-            if (t < -1.) then
-               rc_tot = 500.
-            else if (t >  1.) then
-               rc_tot = 70.
+            if (t < -1.0) then
+               rc_tot = 500.0
+            else if (t >  1.0) then
+               rc_tot = 70.0
             else
-               rc_tot = 70.*(2.-t)
+               rc_tot = 70.0*(2.0-t)
             end if
           case default
             call set_error(ctx%error, ERR_INPUT, &
