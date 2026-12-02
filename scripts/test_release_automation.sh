@@ -18,12 +18,106 @@ workflow_step() {
 ci="${repo}/.github/workflows/ci_depac.yml"
 protect="${repo}/.github/workflows/protect-main.yml"
 
-gh() { printf '%s\n' "${GH_RESPONSE}"; }
-export -f gh
+gh() {
+  if [[ -n "${GH_CALLS:-}" ]]; then
+    printf '%s\n' "$*" >> "${GH_CALLS}"
+  fi
+  if [[ "$1" == api ]]; then
+    if [[ -n "${GH_RESPONSE_FILE:-}" ]]; then
+      cat "${GH_RESPONSE_FILE}"
+    else
+      printf '%s\n' "${GH_RESPONSE}"
+    fi
+  elif [[ "$1" == pr && "$2" == merge && -n "${GH_MERGED_RESPONSE:-}" ]]; then
+    printf '%s\n' "${GH_MERGED_RESPONSE}" > "${GH_RESPONSE_FILE}"
+  fi
+}
+sleep() { :; }
+export -f gh sleep
 export GITHUB_REPOSITORY="example/DepAC" GITHUB_SHA="merged-sha"
 export PR_NUMBER=1
 export HEAD_REPOSITORY="${GITHUB_REPOSITORY}"
 export GITHUB_OUTPUT="${temp}/output"
+
+: > "${GITHUB_OUTPUT}"
+PR_NUMBER='' bash -e -o pipefail -c "$(workflow_step "${ci}" "Resolve automation PR")"
+grep -Fxq "checkout_ref=${GITHUB_SHA}" "${GITHUB_OUTPUT}"
+
+for branch in ci/version-bump-1.2.3 main; do
+  if [[ "${branch}" == main ]]; then base=develop; else base=main; fi
+  response="$(jq -nc --arg branch "${branch}" --arg base "${base}" '{
+    state: "open", merged_at: null, mergeable: true, merge_commit_sha: "test-merge-sha",
+    base: {ref: $base}, head: {ref: $branch, sha: "merged-sha", repo: {full_name: "example/DepAC"}}
+  }')"
+  : > "${GITHUB_OUTPUT}"
+  GH_RESPONSE="${response}" GITHUB_REF_NAME="${branch}" \
+    bash -e -o pipefail -c "$(workflow_step "${ci}" "Resolve automation PR")"
+  grep -Fxq 'checkout_ref=test-merge-sha' "${GITHUB_OUTPUT}"
+  grep -Fxq "source=${branch}" "${GITHUB_OUTPUT}"
+  if [[ "${branch}" != main ]]; then
+    GH_RESPONSE="${response}" GITHUB_REF_NAME="${branch}" \
+      bash -e -o pipefail -c "$(workflow_step "${protect}" "Resolve dispatched bump PR")"
+    grep -Fxq "head_ref=${branch}" "${GITHUB_OUTPUT}"
+  fi
+
+  for change in '.head.sha = "stale-sha"' '.head.repo.full_name = "fork/DepAC"' \
+    '.head.ref = "feature/example"' '.mergeable = false' \
+    '.state = "closed"'; do
+    invalid="$(jq "${change}" <<< "${response}")"
+    if GH_RESPONSE="${invalid}" GITHUB_REF_NAME="${branch}" \
+      bash -e -o pipefail -c "$(workflow_step "${ci}" "Resolve automation PR")"; then
+      echo "ERROR: unsafe automation context was accepted: ${change}" >&2
+      exit 1
+    fi
+  done
+done
+
+for invalid_number in invalid 0 '1/../../other'; do
+  if PR_NUMBER="${invalid_number}" \
+    bash -e -o pipefail -c "$(workflow_step "${ci}" "Resolve automation PR")"; then
+    echo "ERROR: invalid automation PR number was accepted" >&2
+    exit 1
+  fi
+done
+
+export GH_RESPONSE_FILE="${temp}/pr.json" GH_CALLS="${temp}/gh-calls"
+export SOURCE_BRANCH=ci/version-bump-1.2.3
+open_pr='{"state":"open","merged_at":null,"base":{"ref":"main"},"head":{"sha":"merged-sha","ref":"ci/version-bump-1.2.3","repo":{"full_name":"example/DepAC"}}}'
+export GH_MERGED_RESPONSE
+GH_MERGED_RESPONSE="$(jq '.state = "closed" | .merged_at = "2026-12-01" | .merge_commit_sha = "release-sha"' <<< "${open_pr}")"
+printf '%s\n' "${open_pr}" > "${GH_RESPONSE_FILE}"
+: > "${GITHUB_OUTPUT}"
+bash -e -o pipefail -c "$(workflow_step "${ci}" "Merge validated automation PR")"
+grep -Fxq 'merge_sha=release-sha' "${GITHUB_OUTPUT}"
+grep -Fq -- '--auto --merge --match-head-commit merged-sha' "${GH_CALLS}"
+: > "${GH_CALLS}"
+bash -e -o pipefail -c "$(workflow_step "${ci}" "Merge validated automation PR")"
+if grep -q '^pr merge ' "${GH_CALLS}"; then
+  echo "ERROR: already merged PR was merged again" >&2
+  exit 1
+fi
+for change in '.head.sha = "changed-sha"' '.base.ref = "other-branch"'; do
+  jq "${change}" <<< "${open_pr}" > "${GH_RESPONSE_FILE}"
+  if bash -e -o pipefail -c "$(workflow_step "${ci}" "Merge validated automation PR")"; then
+    echo "ERROR: PR changed after validation was merged" >&2
+    exit 1
+  fi
+done
+printf '%s\n' "${open_pr}" > "${GH_RESPONSE_FILE}"
+unset GH_MERGED_RESPONSE
+if bash -e -o pipefail -c "$(workflow_step "${ci}" "Merge validated automation PR")"; then
+  echo "ERROR: unmerged PR was treated as successfully merged" >&2
+  exit 1
+fi
+unset GH_RESPONSE_FILE
+: > "${GH_CALLS}"
+BUMP_BRANCH=ci/version-bump-1.2.3 \
+  bash -e -o pipefail -c "$(workflow_step "${ci}" "Dispatch bump PR validation")"
+grep -Fxq 'workflow run protect-main.yml --repo example/DepAC --ref ci/version-bump-1.2.3 -f automation_pr=1' "${GH_CALLS}"
+grep -Fxq 'workflow run ci_depac.yml --repo example/DepAC --ref ci/version-bump-1.2.3 -f automation_pr=1' "${GH_CALLS}"
+bash -e -o pipefail -c "$(workflow_step "${ci}" "Dispatch synchronization PR validation")"
+grep -Fxq 'workflow run ci_depac.yml --repo example/DepAC --ref main -f automation_pr=1' "${GH_CALLS}"
+unset GH_CALLS
 
 for branch in develop ci/version-bump-1.2.3; do
   HEAD_REF="${branch}" bash -e -o pipefail -c "$(workflow_step "${protect}" "Validate source branch")"
@@ -120,43 +214,54 @@ git clone -q "${temp}/remote.git" "${temp}/sync"
   git commit -qm bump
   git push -q origin main
   : > "${GITHUB_OUTPUT}"
-  bash -e -o pipefail -c "$(workflow_step "${ci}" "Fast-forward develop when possible")"
-  grep -Fxq 'done=true' "${GITHUB_OUTPUT}"
-  test "$(git rev-parse origin/main)" = "$(git rev-parse origin/develop)"
+  bash -e -o pipefail -c "$(workflow_step "${ci}" "Check whether develop already contains main")"
+  grep -Fxq 'done=false' "${GITHUB_OUTPUT}"
+  test "$(git rev-parse origin/main)" != "$(git rev-parse origin/develop)"
 
   release_guard="$(workflow_step "${ci}" "Decide whether to release" | sed \
-    -e 's/${{ github.event.before }}/HEAD^/g' \
-    -e 's/${{ github.sha }}/HEAD/g' \
     -e 's/${{ steps.release.outputs.version }}/1.2.4/g')"
   : > "${GITHUB_OUTPUT}"
-  bash -e -o pipefail -c "${release_guard}"
+  BEFORE_SHA=HEAD^ bash -e -o pipefail -c "${release_guard}"
   grep -Fxq 'should_release=true' "${GITHUB_OUTPUT}"
   grep -Fxq 'version_changed=true' "${GITHUB_OUTPUT}"
   git tag 1.2.4
   git push -q origin refs/tags/1.2.4
   : > "${GITHUB_OUTPUT}"
-  bash -e -o pipefail -c "${release_guard}"
+  BEFORE_SHA=HEAD^ bash -e -o pipefail -c "${release_guard}"
   grep -Fxq 'should_release=false' "${GITHUB_OUTPUT}"
   grep -Fxq 'version_changed=true' "${GITHUB_OUTPUT}"
+  if BEFORE_SHA=missing-commit bash -e -o pipefail -c "${release_guard}"; then
+    echo "ERROR: failed release comparison was treated as success" >&2
+    exit 1
+  fi
 
   git switch -q develop
-  git merge -q --ff-only origin/develop
-  git commit -qm "new development" --allow-empty
+  git merge -q --no-ff origin/main -m "synchronize release"
+  git push -q origin develop
+  : > "${GITHUB_OUTPUT}"
+  bash -e -o pipefail -c "$(workflow_step "${ci}" "Check whether develop already contains main")"
+  grep -Fxq 'done=true' "${GITHUB_OUTPUT}"
+  test "$(git rev-parse origin/main)" != "$(git rev-parse origin/develop)"
+  git diff --exit-code origin/main origin/develop
+  printf 'preserve new develop work\n' > develop-only
+  git add develop-only
+  git commit -qm "new development"
   git push -q origin develop
   git switch -q main
   git commit -qm "another main commit" --allow-empty
   git push -q origin main
   git switch -q develop
   : > "${GITHUB_OUTPUT}"
-  bash -e -o pipefail -c "$(workflow_step "${ci}" "Fast-forward develop when possible")"
+  bash -e -o pipefail -c "$(workflow_step "${ci}" "Check whether develop already contains main")"
   grep -Fxq 'done=false' "${GITHUB_OUTPUT}"
   test "$(git rev-parse develop)" = "$(git rev-parse origin/develop)"
 
   git merge -q origin/main -m "sync release"
   git push -q origin develop
   : > "${GITHUB_OUTPUT}"
-  bash -e -o pipefail -c "$(workflow_step "${ci}" "Fast-forward develop when possible")"
+  bash -e -o pipefail -c "$(workflow_step "${ci}" "Check whether develop already contains main")"
   grep -Fxq 'done=true' "${GITHUB_OUTPUT}"
+  grep -Fxq 'preserve new develop work' develop-only
 )
 
 echo "Release automation regression tests passed"

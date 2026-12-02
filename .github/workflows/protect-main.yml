@@ -8,16 +8,45 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      automation_pr:
+        description: Bump PR number to validate on its head branch
+        type: string
+        required: true
 
 jobs:
   allow-only-develop:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Resolve dispatched bump PR
+        id: context
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.automation_pr }}
+        run: |
+          if [[ ! "${PR_NUMBER}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid bump PR number" >&2
+            exit 1
+          fi
+          pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          head_ref="$(jq -r '.head.ref' <<< "${pr}")"
+          if [[ "$(jq -r '.base.ref' <<< "${pr}")" != main ||
+                "$(jq -r '.head.sha' <<< "${pr}")" != "${GITHUB_SHA}" ||
+                "${head_ref}" != "${GITHUB_REF_NAME}" ||
+                ! "${head_ref}" =~ ^ci/version-bump-[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Dispatch this workflow on the bump PR's current head branch" >&2
+            exit 1
+          fi
+          echo "head_ref=${head_ref}" >> "$GITHUB_OUTPUT"
+          echo "head_repository=$(jq -r '.head.repo.full_name' <<< "${pr}")" >> "$GITHUB_OUTPUT"
+
       - name: Validate source branch
         env:
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.head_ref || steps.context.outputs.head_ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || steps.context.outputs.head_repository }}
         run: |
           echo "PR source: ${HEAD_REF}"
 
@@ -32,10 +61,10 @@ jobs:
           fi
 
       - name: Validate bump PR files
-        if: startsWith(github.head_ref, 'ci/version-bump-')
+        if: startsWith(github.head_ref || steps.context.outputs.head_ref, 'ci/version-bump-')
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.automation_pr }}
         run: |
           files="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename')"
           while IFS= read -r file; do
