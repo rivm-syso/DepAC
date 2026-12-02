@@ -1,5 +1,9 @@
 name: Protect main branch
 
+permissions:
+  contents: read
+  pull-requests: read
+
 on:
   pull_request:
     branches:
@@ -11,10 +15,32 @@ jobs:
 
     steps:
       - name: Validate source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          echo "PR source: ${{ github.head_ref }}"
+          echo "PR source: ${HEAD_REF}"
 
-          if [ "${{ github.head_ref }}" != "develop" ]; then
-            echo "Only develop can merge into main"
+          if [[ "${HEAD_REPOSITORY}" != "${GITHUB_REPOSITORY}" ]]; then
+            echo "Only branches from this repository can merge into main" >&2
             exit 1
           fi
+
+          if [[ "${HEAD_REF}" != "develop" && ! "${HEAD_REF}" =~ ^ci/version-bump-[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Only develop or ci/version-bump-MAJOR.MINOR.PATCH can merge into main" >&2
+            exit 1
+          fi
+
+      - name: Validate bump PR files
+        if: startsWith(github.head_ref, 'ci/version-bump-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          files="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename')"
+          while IFS= read -r file; do
+            case "${file}" in
+              VERSION|src/m_version.f90|CITATION.cff|README.md) ;;
+              *) echo "Unexpected file in version bump PR: ${file}" >&2; exit 1 ;;
+            esac
+          done <<< "${files}"

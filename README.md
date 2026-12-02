@@ -78,6 +78,42 @@ A coverage report will be generated in the `coverage_html` folder. Open `coverag
 > fi
 > ```
 
+## Automated releases
+
+Merging a pull request from `develop` into `main` starts the release flow after
+lint, build, tests, and coverage pass:
+
+1. CI creates a `ci/version-bump-MAJOR.MINOR.PATCH` PR into `main` and enables
+   auto-merge. It updates `VERSION`, `src/m_version.f90`, `CITATION.cff`, and the
+   README coverage/release-date badges. `fpm.toml` already reads `VERSION`.
+2. Once the bump PR merges and main's checks pass, CI creates the version tag
+   and GitHub release. Bump PR merges do not trigger another bump.
+3. CI fast-forwards `develop` to `main` when possible, making them identical.
+   If new work has diverged on `develop`, CI instead opens an auto-merging
+   `main` into `develop` PR, preserving that work. Conflicts require resolution.
+
+The default increment is a patch. Include `[minor]` or `[major]` in the merge
+commit message (or squash-merge message) to request a larger increment.
+Manual CI runs only validate the code; they do not create releases.
+
+Repository setup (Settings):
+
+- Enable **Allow auto-merge** and **Allow merge commits**.
+- Add an Actions secret named `RELEASE_TOKEN`: a fine-grained PAT with access
+  to this repository and **Contents: read/write** and **Pull requests:
+  read/write**. Use an automation account with write access. Unlike the
+  default `GITHUB_TOKEN`, this token triggers CI on the generated PRs/pushes.
+- Keep the required CI and `allow-only-develop` checks on `main`. That check
+  allows same-repository `develop` PRs and version-bump PRs restricted to the
+  release metadata files.
+- Permit the automation account to fast-forward `develop` (including a
+  bypass of a PR-only rule if applicable). Do not bypass required checks on
+  `main`. Required human approvals still require a reviewer; remove that
+  requirement for bump PRs if fully unattended merging is needed.
+
+Validate changes to release automation locally with
+`bash scripts/test_release_automation.sh` and `actionlint`.
+
 # Version History
 - 5.0.4 Added small improvements to align exactly with old DepAC from ops_lt
 - 5.0.3 Important bug fix where a table was transposed accidentally
