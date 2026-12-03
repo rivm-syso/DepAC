@@ -410,7 +410,7 @@ jobs:
 
   sync_main_to_develop:
     needs: release_from_bump_commit
-    if: needs.release_from_bump_commit.outputs.released == 'true'
+    if: ${{ !cancelled() && needs.release_from_bump_commit.result == 'success' && needs.release_from_bump_commit.outputs.released == 'true' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
