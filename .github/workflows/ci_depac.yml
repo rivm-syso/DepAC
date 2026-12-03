@@ -10,12 +10,80 @@ on:
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
+    inputs:
+      automation_pr:
+        description: Internal automation PR number; leave empty to validate only
+        type: string
+        default: ''
 
 jobs:
+  automation_context:
+    runs-on: ubuntu-24.04
+    outputs:
+      checkout_ref: ${{ steps.context.outputs.checkout_ref }}
+      source: ${{ steps.context.outputs.source }}
+    steps:
+      - name: Resolve automation PR
+        id: context
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.automation_pr }}
+        run: |
+          if [[ -z "${PR_NUMBER}" ]]; then
+            echo "checkout_ref=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ! "${PR_NUMBER}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid automation PR number" >&2
+            exit 1
+          fi
+
+          for attempt in {1..10}; do
+            pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+            head_ref="$(jq -r '.head.ref' <<< "${pr}")"
+            base_ref="$(jq -r '.base.ref' <<< "${pr}")"
+            if [[ "$(jq -r '.head.repo.full_name' <<< "${pr}")" != "${GITHUB_REPOSITORY}" ||
+                  "$(jq -r '.head.sha' <<< "${pr}")" != "${GITHUB_SHA}" ||
+                  "${head_ref}" != "${GITHUB_REF_NAME}" ]]; then
+              echo "Automation must run on the PR's current same-repository head" >&2
+              exit 1
+            fi
+            if [[ "${base_ref}" == main && "${head_ref}" =~ ^ci/version-bump-[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              source="${head_ref}"
+            elif [[ "${base_ref}" == develop && "${head_ref}" == main ]]; then
+              source=main
+            else
+              echo "Only bump and main-to-develop synchronization PRs can be automated" >&2
+              exit 1
+            fi
+            if [[ "$(jq -r '.state' <<< "${pr}")" == closed &&
+                  "$(jq -r '.merged_at' <<< "${pr}")" == null ]]; then
+              echo "Automation PR was closed without merging" >&2
+              exit 1
+            fi
+            if [[ "$(jq -r '.state' <<< "${pr}")" == open &&
+                  "$(jq -r '.mergeable' <<< "${pr}")" == false ]]; then
+              echo "Resolve automation PR conflicts before retrying" >&2
+              exit 1
+            fi
+            merge_sha="$(jq -r '.merge_commit_sha // empty' <<< "${pr}")"
+            if [[ -n "${merge_sha}" ]]; then
+              echo "checkout_ref=${merge_sha}" >> "$GITHUB_OUTPUT"
+              echo "source=${source}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "No test merge commit available; resolve PR conflicts and retry" >&2
+          exit 1
+
   lint:
+    needs: automation_context
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.automation_context.outputs.checkout_ref }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/conda_pkgs_dir
@@ -32,9 +100,12 @@ jobs:
         run: fortitude check --output-format github
 
   build:
+    needs: automation_context
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.automation_context.outputs.checkout_ref }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/conda_pkgs_dir
@@ -52,10 +123,12 @@ jobs:
           fpm build
 
   test:
-    needs: build
+    needs: [automation_context, build]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.automation_context.outputs.checkout_ref }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/conda_pkgs_dir
@@ -71,10 +144,12 @@ jobs:
         run: fpm test
 
   coverage:
-    needs: build
+    needs: [automation_context, build]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.automation_context.outputs.checkout_ref }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/conda_pkgs_dir
@@ -94,49 +169,61 @@ jobs:
           name: coverage-html
           path: coverage_html/
 
-  version_release:
+  main_merge:
     needs: [lint, build, test, coverage]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    outputs:
+      source: ${{ steps.merge.outputs.source }}
+    steps:
+      - name: Identify the merged PR
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prs="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls")"
+          source="$(jq -r --arg sha "${GITHUB_SHA}" --arg repo "${GITHUB_REPOSITORY}" '
+            [.[] | select(.merged_at != null and .merge_commit_sha == $sha
+              and .base.ref == "main" and .head.repo.full_name == $repo)
+              | .head.ref] | unique | if length == 1 then .[0] else "" end
+          ' <<< "${prs}")"
+          echo "source=${source}" >> "$GITHUB_OUTPUT"
+
+  version_release:
+    needs: main_merge
+    if: needs.main_merge.outputs.source == 'develop'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    concurrency:
+      group: version-bump-main
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
-      - name: Guard against re-bumping
-        id: guard
-        run: |
-          if [[ "${{ github.event_name }}" == "push" ]] && git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" | grep -qx "VERSION"; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "VERSION changed in this push; skipping bump job"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Download coverage artifacts
-        if: steps.guard.outputs.skip != 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: coverage-html
           path: coverage_html/
 
       - name: Configure Git identity
-        if: steps.guard.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Bump version files
-        if: steps.guard.outputs.skip != 'true'
         run: bash ./scripts/bump_version.sh
 
       - name: Update coverage badge in README
-        if: steps.guard.outputs.skip != 'true'
         run: COVERAGE_ENV_FILE=coverage.env bash ./scripts/update_coverage_badge.sh
 
       - name: Read bump metadata
         id: bump
-        if: steps.guard.outputs.skip != 'true'
         run: |
           source version.env
           source coverage.env
@@ -147,22 +234,23 @@ jobs:
 
       - name: Commit and push bump branch
         id: commit_bump
-        if: steps.guard.outputs.skip != 'true'
         run: |
           source version.env
           branch="ci/version-bump-${NEW_VERSION}"
-          git add VERSION README.md src/m_version.f90
+          git add VERSION README.md src/m_version.f90 CITATION.cff
           if git diff --cached --quiet; then
             echo "created=false" >> "$GITHUB_OUTPUT"
             echo "No bump changes detected; skipping branch push"
             exit 0
           fi
-          git commit -m "chore: bump version to ${NEW_VERSION}"
+          git commit -m "chore: bump version to ${NEW_VERSION}" \
+            -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
           git push --force-with-lease origin HEAD:"${branch}"
           echo "branch=${branch}" >> "$GITHUB_OUTPUT"
           echo "created=true" >> "$GITHUB_OUTPUT"
 
       - name: Open or update bump PR
+        id: bump_pr
         if: steps.commit_bump.outputs.created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -178,14 +266,15 @@ jobs:
 
           if [[ -n "${existing_pr}" ]]; then
             echo "Bump PR already open: #${existing_pr}"
+            echo "number=${existing_pr}" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          curl -fsSL -X POST \
+          created_pr=$(curl -fsSL -X POST \
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
             "${api_url}/pulls" \
-            -d @- <<EOF
+            -d @- <<EOF | jq -r '.number'
           {
             "title": "chore: bump version to ${NEW_VERSION}",
             "head": "${branch}",
@@ -193,17 +282,88 @@ jobs:
             "body": "Automated version bump generated by CI.\\n\\n- Version: ${NEW_VERSION}\\n- Build date: ${{ steps.bump.outputs.build_date }}\\n- Coverage: ${{ steps.bump.outputs.coverage_percent }}% (${{ steps.bump.outputs.coverage_color }})"
           }
           EOF
+          )
+          echo "number=${created_pr}" >> "$GITHUB_OUTPUT"
 
-  release_from_bump_commit:
-    needs: [lint, build, test, coverage]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Dispatch bump PR validation
+        if: steps.commit_bump.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP_BRANCH: ${{ steps.commit_bump.outputs.branch }}
+          PR_NUMBER: ${{ steps.bump_pr.outputs.number }}
+        run: |
+          gh workflow run protect-main.yml --repo "${GITHUB_REPOSITORY}" \
+            --ref "${BUMP_BRANCH}" -f automation_pr="${PR_NUMBER}"
+          gh workflow run ci_depac.yml --repo "${GITHUB_REPOSITORY}" \
+            --ref "${BUMP_BRANCH}" -f automation_pr="${PR_NUMBER}"
+
+  merge_automation:
+    needs: [automation_context, lint, build, test, coverage]
+    if: github.event_name == 'workflow_dispatch' && inputs.automation_pr != ''
     runs-on: ubuntu-24.04
     outputs:
-      released: ${{ steps.release_guard.outputs.should_release }}
+      merge_sha: ${{ steps.merge.outputs.merge_sha }}
+      source: ${{ needs.automation_context.outputs.source }}
+    steps:
+      - name: Merge validated automation PR
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.automation_pr }}
+          SOURCE_BRANCH: ${{ needs.automation_context.outputs.source }}
+        run: |
+          if [[ "${SOURCE_BRANCH}" == main ]]; then
+            base_branch=develop
+          else
+            base_branch=main
+          fi
+          validate_target() {
+            if [[ "$(jq -r '.head.sha' <<< "${pr}")" != "${GITHUB_SHA}" ||
+                  "$(jq -r '.head.ref' <<< "${pr}")" != "${SOURCE_BRANCH}" ||
+                  "$(jq -r '.head.repo.full_name' <<< "${pr}")" != "${GITHUB_REPOSITORY}" ||
+                  "$(jq -r '.base.ref' <<< "${pr}")" != "${base_branch}" ]]; then
+              echo "PR changed after validation; dispatch CI again on its new head" >&2
+              exit 1
+            fi
+          }
+          pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          validate_target
+          if [[ "$(jq -r '.merged_at' <<< "${pr}")" == null ]]; then
+            gh pr merge "${PR_NUMBER}" --repo "${GITHUB_REPOSITORY}" \
+              --auto --merge --match-head-commit "${GITHUB_SHA}"
+          fi
+          for attempt in {1..30}; do
+            pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+            validate_target
+            if [[ "$(jq -r '.merged_at' <<< "${pr}")" != null ]]; then
+              echo "merge_sha=$(jq -r '.merge_commit_sha' <<< "${pr}")" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ "$(jq -r '.state' <<< "${pr}")" == closed ]]; then
+              echo "PR was closed without merging" >&2
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "PR did not merge within five minutes; inspect required checks/reviews and retry" >&2
+          exit 1
+
+  release_from_bump_commit:
+    needs: [main_merge, merge_automation]
+    if: >-
+      always() && !cancelled() &&
+      ((needs.main_merge.result == 'success' &&
+        startsWith(needs.main_merge.outputs.source, 'ci/version-bump-')) ||
+       (needs.merge_automation.result == 'success' &&
+        startsWith(needs.merge_automation.outputs.source, 'ci/version-bump-')))
+    runs-on: ubuntu-24.04
+    outputs:
+      released: ${{ steps.release_guard.outputs.version_changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          ref: ${{ needs.merge_automation.outputs.merge_sha || github.sha }}
 
       - name: Resolve version
         id: release
@@ -213,19 +373,20 @@ jobs:
 
       - name: Decide whether to release
         id: release_guard
+        env:
+          BEFORE_SHA: ${{ github.event.before || format('{0}^', needs.merge_automation.outputs.merge_sha) }}
         run: |
           version_changed=false
-          if git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" | grep -qx "VERSION"; then
+          changed_files="$(git diff --name-only "${BEFORE_SHA}" HEAD)"
+          if grep -qx "VERSION" <<< "${changed_files}"; then
             version_changed=true
           fi
 
-          tag_exists=false
           version="${{ steps.release.outputs.version }}"
-          if git ls-remote --exit-code --tags origin "refs/tags/${version}" >/dev/null 2>&1; then
-            tag_exists=true
-          fi
+          existing_tag="$(git ls-remote --tags origin "refs/tags/${version}")"
+          echo "version_changed=${version_changed}" >> "$GITHUB_OUTPUT"
 
-          if [[ "${version_changed}" == true && "${tag_exists}" == false ]]; then
+          if [[ "${version_changed}" == true && -z "${existing_tag}" ]]; then
             echo "should_release=true" >> "$GITHUB_OUTPUT"
           else
             echo "should_release=false" >> "$GITHUB_OUTPUT"
@@ -239,7 +400,7 @@ jobs:
           git push origin "${version}"
 
       - name: Create GitHub release
-        if: steps.release_guard.outputs.should_release == 'true'
+        if: steps.release_guard.outputs.version_changed == 'true'
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ steps.release.outputs.version }}
@@ -249,15 +410,30 @@ jobs:
 
   sync_main_to_develop:
     needs: release_from_bump_commit
-    if: needs.release_from_bump_commit.outputs.released == 'true'
+    if: ${{ !cancelled() && needs.release_from_bump_commit.result == 'success' && needs.release_from_bump_commit.outputs.released == 'true' }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
+      - name: Check whether develop already contains main
+        id: sync_guard
+        run: |
+          git fetch origin main develop
+          if git merge-base --is-ancestor origin/main origin/develop; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "done=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Open synchronization PR
         id: sync_pr
+        if: steps.sync_guard.outputs.done != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -288,10 +464,11 @@ jobs:
           )
           echo "number=${created_pr}" >> "$GITHUB_OUTPUT"
 
-      - name: Enable auto-merge for synchronization PR
+      - name: Dispatch synchronization PR validation
+        if: steps.sync_guard.outputs.done != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.sync_pr.outputs.number }}
         run: |
-          if ! gh pr merge "${{ steps.sync_pr.outputs.number }}" --auto --merge; then
-            echo "Could not enable auto-merge; merge the synchronization PR after its checks pass." >&2
-          fi
+          gh workflow run ci_depac.yml --repo "${GITHUB_REPOSITORY}" \
+            --ref main -f automation_pr="${PR_NUMBER}"
