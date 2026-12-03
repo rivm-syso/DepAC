@@ -15,7 +15,7 @@ module m_comp_point_default
    use t_depac_setup, only: depac_setup
    use t_depac_context, only: depac_context
 
-   implicit none (type, external)
+   implicit none
    private
    public :: comp_point_default
    type, extends(depac_comp_point_param) :: comp_point_default

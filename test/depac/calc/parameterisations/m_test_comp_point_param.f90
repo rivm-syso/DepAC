@@ -9,7 +9,7 @@ module m_test_comp_point_param
 
 
 
-   implicit none (type, external)
+   implicit none
    private
    public :: collect_comp_point_param_tests
 

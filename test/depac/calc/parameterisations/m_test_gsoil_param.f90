@@ -8,7 +8,7 @@ module m_test_gsoil_param
    use c_depac_param_types, only: depac_gsoil_param, depac_rinc_param
 
 
-   implicit none (type, external)
+   implicit none
    private
    public :: collect_gsoil_param_tests
 contains

@@ -10,7 +10,7 @@
 !------------------------------------------------------------------------------
 
 module t_depac_output_core
-    implicit none (type, external)
+    implicit none
     public
     !> Type representing calculated DEPAC outputs.
     !! Contains the following fields:

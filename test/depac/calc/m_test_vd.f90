@@ -3,7 +3,7 @@ module m_test_vd
 
     use t_depac_context, only: depac_context
     use m_vd, only: depac_calc_vd_tot, depac_calc_vd_eff
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_vd_tests
 contains

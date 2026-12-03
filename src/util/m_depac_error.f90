@@ -10,7 +10,7 @@
 
 module m_depac_error
     use t_depac_error_core, only: depac_error_core, ERR_NONE
-    implicit none (type, external)
+    implicit none
     public
 
     contains

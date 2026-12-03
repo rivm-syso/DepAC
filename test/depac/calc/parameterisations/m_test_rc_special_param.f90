@@ -22,7 +22,7 @@ module m_test_rc_special_param
    use t_depac_error_core, only: ERR_INPUT
 
 
-   implicit none (type, external)
+   implicit none
    private
    public :: collect_rc_special_param_tests
 contains

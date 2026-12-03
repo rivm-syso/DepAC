@@ -9,7 +9,7 @@
 !   base type for extended land use parameter definitions.
 !------------------------------------------------------------------------------
 module t_depac_land_use_core
-    implicit none (type, external)
+    implicit none
     private
     public :: depac_land_use_core
 

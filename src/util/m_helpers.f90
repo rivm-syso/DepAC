@@ -9,7 +9,7 @@
 !------------------------------------------------------------------------------
 
 module m_helpers
-   implicit none (type, external)
+   implicit none
    public
    interface missing
       module procedure missing_real, missing_int

@@ -5,7 +5,7 @@ module m_test_loggers
         LOG_LEVEL_ERROR, log_debug, log_info, log_warn, log_error
 
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_test_loggers_tests
     contains

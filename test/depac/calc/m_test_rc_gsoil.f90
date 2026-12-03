@@ -4,7 +4,7 @@ module m_test_rc_gsoil
 
    use m_test_gsoil_param, only: collect_gsoil_param_tests
 
-   implicit none (type, external)
+   implicit none
    private
    public :: collect_rc_gsoil_tests
 contains

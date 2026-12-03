@@ -16,7 +16,7 @@ module m_rc_special_default
    use t_depac_context, only: depac_context
    use m_rc_snow, only: rc_snow
 
-   implicit none (type, external)
+   implicit none
    private
    public :: rc_special_default
 

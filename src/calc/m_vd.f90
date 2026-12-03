@@ -1,6 +1,6 @@
 module m_vd
     use t_depac_context, only: depac_context
-    implicit none (type, external)
+    implicit none
     private
     public :: depac_calc_vd_tot, depac_calc_vd_eff
 contains

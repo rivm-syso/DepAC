@@ -11,7 +11,7 @@
 !------------------------------------------------------------------------------
 module t_depac_config_core
     use m_logger, only: LOG_LEVEL_WARN
-    implicit none (type, external)
+    implicit none
     public
 
     !> Type representing configuration options for DEPAC calculations.

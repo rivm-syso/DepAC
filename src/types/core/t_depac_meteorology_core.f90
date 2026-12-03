@@ -10,7 +10,7 @@
 !   atmospheric deposition calculations.
 !------------------------------------------------------------------------------
 module t_depac_meteorology_core
-    implicit none (type, external)
+    implicit none
     public
    !> Type representing meteorological inputs for DEPAC calculations.
    !! Contains the following fields:

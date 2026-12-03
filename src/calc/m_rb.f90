@@ -11,7 +11,7 @@ module m_rb
    use t_depac_context, only: depac_context
    use t_depac_setup, only: depac_setup
    use m_logger, only: log_debug
-   implicit none (type, external)
+   implicit none
 
    public
 contains

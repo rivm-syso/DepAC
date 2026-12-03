@@ -60,7 +60,7 @@ module depac
     make_depac_stom_params, make_depac_setup
 
   use m_version, only: VERSION, BUILD_DATE
-  implicit none (type, external)
+  implicit none
 
 
   private

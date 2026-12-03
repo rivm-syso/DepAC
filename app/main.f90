@@ -1,7 +1,7 @@
 program main
   use depac, only: depac_calc
   use m_version, only: VERSION, BUILD_DATE
-  implicit none (type, external)
+  implicit none
   print *, "DepAC (Deposition of Airborne Compounds) Model"
   print *, "Version:", VERSION
   print *, "Build Date:", BUILD_DATE

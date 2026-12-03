@@ -22,7 +22,7 @@ module default_depac_config_rivm
       make_depac_stom_params, make_depac_rc_r_params
 
 
-   implicit none (type, external)
+   implicit none
 
    ! Defined component indices for easier reference
     enum, bind(c)

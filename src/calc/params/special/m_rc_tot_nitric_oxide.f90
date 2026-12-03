@@ -16,7 +16,7 @@ module m_rc_tot_nitric_oxide
     use m_rc_snow, only: rc_snow
     ! nitric oxide parameterisation
     ! NO is treated as a special case, with only one total canopy resistance
-    implicit none (type, external)
+    implicit none
     private
     public :: rc_tot_nitric_oxide
 

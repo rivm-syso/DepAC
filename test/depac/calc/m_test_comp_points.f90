@@ -2,7 +2,7 @@ module m_test_comp_points
     use testdrive, only : new_unittest, unittest_type, error_type, check
     use m_test_comp_point_param, only: collect_comp_point_param_tests
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_comp_points_tests
     contains

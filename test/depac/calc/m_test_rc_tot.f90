@@ -5,7 +5,7 @@ module m_test_rc_tot
     use m_logger, only: set_log_level, LOG_LEVEL_NONE
     use m_rc_tot, only: rc_tot
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_rc_tot_tests
     contains

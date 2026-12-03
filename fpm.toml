@@ -30,4 +30,5 @@ test-drive.git = "https://github.com/fortran-lang/test-drive"
 include = ["*.f90"]
 
 [extra.fortitude.check]
+ignore = ["C003"] # NVFORTRAN does not support implicit none (type, external).
 line-length = 101 # 100 + 1 for the newline character

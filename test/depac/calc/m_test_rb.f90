@@ -6,7 +6,7 @@ module m_test_rb
     use m_rb, only: depac_calc_rb_hicks
 
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_calc_rb_tests
     contains

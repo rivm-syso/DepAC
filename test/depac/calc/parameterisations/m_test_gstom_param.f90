@@ -11,7 +11,7 @@ module m_test_gstom_param
 
    use m_gstom_emberson, only: rc_get_vpd, rc_gstom_emb, par_dir_diff
 
-   implicit none (type, external)
+   implicit none
    private
    public :: collect_gstom_param_tests
 contains
