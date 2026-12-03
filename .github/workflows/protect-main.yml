@@ -18,6 +18,10 @@ on:
 jobs:
   allow-only-develop:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
 
     steps:
       - name: Resolve dispatched bump PR
@@ -34,14 +38,21 @@ jobs:
           pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
           head_ref="$(jq -r '.head.ref' <<< "${pr}")"
           if [[ "$(jq -r '.base.ref' <<< "${pr}")" != main ||
+                "$(jq -r '.head.repo.full_name' <<< "${pr}")" != "${GITHUB_REPOSITORY}" ||
                 "$(jq -r '.head.sha' <<< "${pr}")" != "${GITHUB_SHA}" ||
                 "${head_ref}" != "${GITHUB_REF_NAME}" ||
                 ! "${head_ref}" =~ ^ci/version-bump-[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Dispatch this workflow on the bump PR's current head branch" >&2
             exit 1
           fi
+          merge_sha="$(jq -r '.merge_commit_sha // empty' <<< "${pr}")"
+          if [[ -z "${merge_sha}" ]]; then
+            echo "No test merge commit available; retry after GitHub computes mergeability" >&2
+            exit 1
+          fi
           echo "head_ref=${head_ref}" >> "$GITHUB_OUTPUT"
           echo "head_repository=$(jq -r '.head.repo.full_name' <<< "${pr}")" >> "$GITHUB_OUTPUT"
+          echo "status_sha=${merge_sha}" >> "$GITHUB_OUTPUT"
 
       - name: Validate source branch
         env:
@@ -73,3 +84,20 @@ jobs:
               *) echo "Unexpected file in version bump PR: ${file}" >&2; exit 1 ;;
             esac
           done <<< "${files}"
+
+      - name: Report automation source validation
+        if: always() && github.event_name == 'workflow_dispatch' && steps.context.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS_SHA: ${{ steps.context.outputs.status_sha }}
+          VALIDATION_RESULT: ${{ job.status }}
+        run: |
+          if [[ "${VALIDATION_RESULT}" == success ]]; then
+            state=success
+          else
+            state=failure
+          fi
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${STATUS_SHA}" \
+            -f context=allow-only-develop -f "state=${state}" \
+            -f "description=Automation source validation: ${VALIDATION_RESULT}" \
+            -f "target_url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
