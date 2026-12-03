@@ -7,7 +7,7 @@
 !   (part of the test suite).
 !------------------------------------------------------------------------------
 module m_version
-  implicit none (type, external)
+  implicit none
   public
   ! SHOULD BE THE SAME AS VERSION file
   character(len=*), parameter :: VERSION = "5.0.6"

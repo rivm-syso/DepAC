@@ -11,7 +11,7 @@
 module m_rc_gstom
     use t_depac_setup, only: depac_setup
     use t_depac_context, only: depac_context
-    implicit none (type, external)
+    implicit none
     public
 contains
 

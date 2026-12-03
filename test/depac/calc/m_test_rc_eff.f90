@@ -5,7 +5,7 @@ module m_test_rc_eff
     use m_rc_eff, only: rc_eff
 
     use m_logger, only: set_log_level, LOG_LEVEL_NONE
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_rc_eff_tests
     contains

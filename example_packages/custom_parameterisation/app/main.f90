@@ -11,7 +11,7 @@ program basic_depac
     use m_gw_custom, only: gw_custom
 
 
-    implicit none (type, external)
+    implicit none
 
     ! The depac_context type holds all runtime state data. It is the data that dynamically changes
     ! within a certain setup

@@ -16,7 +16,7 @@
 module m_rc_tot
 
     use t_depac_context, only: depac_context
-    implicit none (type, external)
+    implicit none
     public
 contains
     subroutine rc_tot(ctx)

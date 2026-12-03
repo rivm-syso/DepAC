@@ -22,7 +22,7 @@ module m_depac_factory
       rc_special_default, rinc_default, csoil_default
 
 
-   implicit none (type, external)
+   implicit none
    private
    public :: make_depac_component, make_depac_land_use, make_depac_rc_r_params, &
       make_depac_stom_params, make_depac_setup

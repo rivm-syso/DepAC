@@ -15,7 +15,7 @@ module m_gw_nh3_sutton
    use t_depac_setup, only: depac_setup
    use t_depac_context, only: depac_context
 
-   implicit none (type, external)
+   implicit none
    private
    public :: gw_nh3_sutton
 

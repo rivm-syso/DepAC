@@ -17,7 +17,7 @@ program tester
     use m_test_helpers, only: collect_test_helpers_tests
     use m_test_loggers, only: collect_test_loggers_tests
     use m_test_vd, only: collect_vd_tests
-    implicit none (type, external)
+    implicit none
 
     ! Initialize test suites
     type(testsuite_type), allocatable :: testsuites(:)

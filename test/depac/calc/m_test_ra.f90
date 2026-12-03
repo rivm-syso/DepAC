@@ -6,7 +6,7 @@ module m_test_ra
     use c_depac_core, only: depac_meteorology_core
 
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_calc_ra_tests
     contains

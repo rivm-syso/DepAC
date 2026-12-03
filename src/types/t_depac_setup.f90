@@ -19,7 +19,7 @@ module t_depac_setup
       depac_gstom_param, depac_gw_param, depac_rc_special_param, &
       depac_rinc_param
 
-   implicit none (type, external)
+   implicit none
    private
    public :: depac_setup
 

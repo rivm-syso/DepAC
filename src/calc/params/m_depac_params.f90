@@ -43,7 +43,7 @@ module m_depac_params
 
 
 
-    implicit none (type, external)
+    implicit none
     private
     public :: comp_point_ammonia, comp_point_default, csoil_default, csoil_water, &
        gsoil_default, rinc_default, rinc_no_path, rinc_no_resistance, &

@@ -11,7 +11,7 @@
 
 module t_depac_rinc_param
     use t_depac_context, only: depac_context
-    implicit none (type, external)
+    implicit none
     private
     public :: depac_rinc_param
 
@@ -23,7 +23,7 @@ module t_depac_rinc_param
         pure function i_rinc_parameterisation(this, setup, ctx) result(rinc)
             import :: depac_rinc_param
             import :: depac_context
-            implicit none (type, external)
+            implicit none
             class(depac_rinc_param), intent(in) :: this
             class(*), intent(in) :: setup ! only allow depac_setup, but prevent circular dependency
             type(depac_context), intent(in) :: ctx

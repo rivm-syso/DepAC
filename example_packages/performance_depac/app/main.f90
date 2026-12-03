@@ -8,7 +8,7 @@ program performance_depac
         RIVM_LU_GRASS, RIVM_COMP_NH3
 
 
-    implicit none (type, external)
+    implicit none
 
     integer :: n_runs = 10000000
     real, allocatable :: rand_vals(:)

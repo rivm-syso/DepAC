@@ -14,7 +14,7 @@ module t_depac_context
     use t_depac_state_core, only: depac_state_core
     use t_depac_output_core, only: depac_output_core
     use t_depac_error_core, only: depac_error_core
-    implicit none (type, external)
+    implicit none
     private
     public :: depac_context
 
