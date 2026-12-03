@@ -23,6 +23,12 @@ gh() {
     printf '%s\n' "$*" >> "${GH_CALLS}"
   fi
   if [[ "$1" == api ]]; then
+    if [[ "${GH_API_FAILURE:-false}" == true ]]; then
+      return 1
+    fi
+    if [[ "${2:-}" == --method ]]; then
+      return 0
+    fi
     if [[ -n "${GH_RESPONSE_FILE:-}" ]]; then
       cat "${GH_RESPONSE_FILE}"
     else
@@ -58,6 +64,15 @@ for branch in ci/version-bump-1.2.3 main; do
     GH_RESPONSE="${response}" GITHUB_REF_NAME="${branch}" \
       bash -e -o pipefail -c "$(workflow_step "${protect}" "Resolve dispatched bump PR")"
     grep -Fxq "head_ref=${branch}" "${GITHUB_OUTPUT}"
+    grep -Fxq 'status_sha=test-merge-sha' "${GITHUB_OUTPUT}"
+    for change in '.head.repo.full_name = "fork/DepAC"' '.merge_commit_sha = null'; do
+      invalid="$(jq "${change}" <<< "${response}")"
+      if GH_RESPONSE="${invalid}" GITHUB_REF_NAME="${branch}" \
+        bash -e -o pipefail -c "$(workflow_step "${protect}" "Resolve dispatched bump PR")"; then
+        echo "ERROR: unsafe source status context was accepted: ${change}" >&2
+        exit 1
+      fi
+    done
   fi
 
   for change in '.head.sha = "stale-sha"' '.head.repo.full_name = "fork/DepAC"' \
@@ -117,6 +132,40 @@ grep -Fxq 'workflow run protect-main.yml --repo example/DepAC --ref ci/version-b
 grep -Fxq 'workflow run ci_depac.yml --repo example/DepAC --ref ci/version-bump-1.2.3 -f automation_pr=1' "${GH_CALLS}"
 bash -e -o pipefail -c "$(workflow_step "${ci}" "Dispatch synchronization PR validation")"
 grep -Fxq 'workflow run ci_depac.yml --repo example/DepAC --ref main -f automation_pr=1' "${GH_CALLS}"
+
+export STATUS_SHA=test-merge-sha GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=123
+for result in success failure skipped cancelled; do
+  : > "${GH_CALLS}"
+  results="$(jq -nc --arg result "${result}" '{
+    lint: {result: "success"}, build: {result: $result},
+    test: {result: $result}, coverage: {result: $result}
+  }')"
+  VALIDATION_RESULTS="${results}" \
+    bash -e -o pipefail -c "$(workflow_step "${ci}" "Report automation validation results")"
+  if [[ "${result}" == success ]]; then state=success; else state=failure; fi
+  test "$(wc -l < "${GH_CALLS}")" -eq 4
+  for context in lint build test coverage; do
+    if [[ "${context}" == lint ]]; then expected_state=success; else expected_state="${state}"; fi
+    grep -Fq "api --method POST repos/example/DepAC/statuses/test-merge-sha -f context=${context} -f state=${expected_state} " "${GH_CALLS}"
+  done
+  grep -Fq 'target_url=https://github.com/example/DepAC/actions/runs/123' "${GH_CALLS}"
+
+  : > "${GH_CALLS}"
+  VALIDATION_RESULT="${result}" \
+    bash -e -o pipefail -c "$(workflow_step "${protect}" "Report automation source validation")"
+  test "$(wc -l < "${GH_CALLS}")" -eq 1
+  grep -Fq "api --method POST repos/example/DepAC/statuses/test-merge-sha -f context=allow-only-develop -f state=${state} " "${GH_CALLS}"
+done
+if GH_API_FAILURE=true VALIDATION_RESULTS="${results}" \
+  bash -e -o pipefail -c "$(workflow_step "${ci}" "Report automation validation results")"; then
+  echo "ERROR: failed status publication was treated as successful" >&2
+  exit 1
+fi
+if GH_API_FAILURE=true VALIDATION_RESULT=success \
+  bash -e -o pipefail -c "$(workflow_step "${protect}" "Report automation source validation")"; then
+  echo "ERROR: failed source status publication was treated as successful" >&2
+  exit 1
+fi
 unset GH_CALLS
 
 for branch in develop ci/version-bump-1.2.3; do

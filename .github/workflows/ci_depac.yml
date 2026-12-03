@@ -98,6 +98,8 @@ jobs:
         run: pip install fortitude-lint==0.10.1
       - name: Run Fortitude style checker
         run: fortitude check --output-format github
+      - name: Test release automation
+        run: bash scripts/test_release_automation.sh
 
   build:
     needs: automation_context
@@ -297,8 +299,37 @@ jobs:
           gh workflow run ci_depac.yml --repo "${GITHUB_REPOSITORY}" \
             --ref "${BUMP_BRANCH}" -f automation_pr="${PR_NUMBER}"
 
-  merge_automation:
+  report_automation_status:
     needs: [automation_context, lint, build, test, coverage]
+    if: >-
+      always() && github.event_name == 'workflow_dispatch' && inputs.automation_pr != '' &&
+      needs.automation_context.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    steps:
+      # Dispatched job checks do not satisfy rulesets; commit statuses do.
+      - name: Report automation validation results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS_SHA: ${{ needs.automation_context.outputs.checkout_ref }}
+          VALIDATION_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          for context in lint build test coverage; do
+            result="$(jq -er --arg context "${context}" '.[$context].result' <<< "${VALIDATION_RESULTS}")"
+            if [[ "${result}" == success ]]; then
+              state=success
+            else
+              state=failure
+            fi
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${STATUS_SHA}" \
+              -f "context=${context}" -f "state=${state}" \
+              -f "description=Automation validation: ${result}" \
+              -f "target_url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          done
+
+  merge_automation:
+    needs: [automation_context, lint, build, test, coverage, report_automation_status]
     if: github.event_name == 'workflow_dispatch' && inputs.automation_pr != ''
     runs-on: ubuntu-24.04
     outputs:
