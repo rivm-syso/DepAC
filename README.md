@@ -1,7 +1,7 @@
 [![CI DepAC](https://github.com/rivm-syso/DepAC/actions/workflows/ci_depac.yml/badge.svg)](https://github.com/rivm-syso/DepAC/actions/workflows/ci_depac.yml)
 ![Coverage](https://img.shields.io/badge/coverage-94.63%25-orange)
 ![GitHub Tag](https://img.shields.io/github/v/tag/rivm-syso/DepAC)
-![Release Date](https://img.shields.io/badge/release-2026--12--01-blue)
+![Release Date](https://img.shields.io/badge/release-2026--12--03-blue)
 
 # DepAC: Deposition of Airborne Compounds
 
