@@ -10,6 +10,6 @@ module m_version
   implicit none
   public
   ! SHOULD BE THE SAME AS VERSION file
-  character(len=*), parameter :: VERSION = "5.0.6"
-    character(len=*), parameter :: BUILD_DATE = "2026-12-01"
+  character(len=*), parameter :: VERSION = "5.0.7"
+    character(len=*), parameter :: BUILD_DATE = "2026-12-03"
 end module m_version
