@@ -4,7 +4,7 @@ module m_test_helpers
     use m_helpers, only: fpsih, missing
 
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_test_helpers_tests, test_fpsih
     contains

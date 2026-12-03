@@ -2,7 +2,7 @@ module m_test_version
     use testdrive, only : new_unittest, unittest_type, error_type, check
     use m_version, only: VERSION, BUILD_DATE
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_version_tests
     contains

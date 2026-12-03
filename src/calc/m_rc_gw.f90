@@ -13,7 +13,7 @@ module m_rc_gw
    use t_depac_context, only: depac_context
 
 
-   implicit none (type, external)
+   implicit none
    public
 contains
 

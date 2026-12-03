@@ -8,7 +8,7 @@ program basic_depac
         RIVM_LU_GRASS, RIVM_COMP_NH3
 
 
-    implicit none (type, external)
+    implicit none
 
     ! The depac_context type holds all runtime state data. It is the data that dynamically changes
     ! within a certain setup

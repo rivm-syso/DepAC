@@ -11,7 +11,7 @@
 
 module t_depac_gsoil_param
     use t_depac_context, only: depac_context
-    implicit none (type, external)
+    implicit none
     private
     public :: depac_gsoil_param
 
@@ -23,7 +23,7 @@ module t_depac_gsoil_param
         pure function i_gsoil_parameterisation(this, setup, ctx) result(gsoil)
             import :: depac_gsoil_param
             import :: depac_context
-            implicit none (type, external)
+            implicit none
             class(depac_gsoil_param), intent(in) :: this
             class(*), intent(in) :: setup ! only allow depac_setup, but prevent circular dependency
             type(depac_context), intent(in) :: ctx

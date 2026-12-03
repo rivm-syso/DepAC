@@ -3,7 +3,7 @@ module m_test_rc_gstom
 
     use m_test_gstom_param, only: collect_gstom_param_tests
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_rc_gstom_tests
     contains

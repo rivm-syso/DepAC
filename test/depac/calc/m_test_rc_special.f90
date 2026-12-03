@@ -2,7 +2,7 @@ module m_test_rc_special
     use testdrive, only : new_unittest, unittest_type, error_type, check
     use m_test_rc_special_param, only: collect_rc_special_param_tests
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_rc_special_tests
     contains

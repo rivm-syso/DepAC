@@ -16,7 +16,7 @@ module m_gstom_emberson
    use t_depac_setup, only: depac_setup
    use t_depac_context, only: depac_context
 
-   implicit none (type, external)
+   implicit none
 
    private
    public :: gstom_emberson, rc_get_vpd, rc_gstom_emb, par_dir_diff

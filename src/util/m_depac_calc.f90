@@ -34,7 +34,7 @@ module m_depac_calc
    use m_comp_points, only: rc_comp_point
    use m_rc_eff, only: rc_eff
 
-   implicit none (type, external)
+   implicit none
    private
    public :: depac_calc, depac_calc_partial, depac_calc_finish
 contains

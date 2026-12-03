@@ -9,7 +9,7 @@
 !   the base type for extended component parameter definitions.
 !------------------------------------------------------------------------------
 module t_depac_component_core
-    implicit none (type, external)
+    implicit none
     private
     public :: depac_component_core
 

@@ -15,7 +15,7 @@ module m_gw_sai_scaling
    use t_depac_context, only: depac_context
    use m_helpers, only: missing
 
-   implicit none (type, external)
+   implicit none
    private
    public :: gw_sai_scaling
 

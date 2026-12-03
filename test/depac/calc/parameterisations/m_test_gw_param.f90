@@ -10,7 +10,7 @@ module m_test_gw_param
    use c_depac_param_types, only: depac_gw_param
 
 
-   implicit none (type, external)
+   implicit none
    private
    public :: collect_gw_param_tests
 contains

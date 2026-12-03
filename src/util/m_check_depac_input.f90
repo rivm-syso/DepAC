@@ -20,7 +20,7 @@ module m_check_depac_input
    use t_depac_setup, only: depac_setup
    use t_depac_error_core, only: ERR_INPUT
 
-   implicit none (type, external)
+   implicit none
    public
 contains
 

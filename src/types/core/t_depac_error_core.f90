@@ -18,7 +18,7 @@
 !   calculation errors and warnings.
 !------------------------------------------------------------------------------
 module t_depac_error_core
-    implicit none (type, external)
+    implicit none
     public
 
     ! Define error codes

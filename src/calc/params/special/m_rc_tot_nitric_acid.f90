@@ -16,7 +16,7 @@ module m_rc_tot_nitric_acid
    use t_depac_context, only: depac_context
    ! nitric acid parameterisation
    ! HNO3 is treated as a special case, with only one total canopy resistance
-   implicit none (type, external)
+   implicit none
    private
    public :: rc_tot_nitric_acid
 

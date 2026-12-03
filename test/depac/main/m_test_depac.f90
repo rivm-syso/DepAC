@@ -21,7 +21,7 @@ module m_test_depac
    use default_depac_config_rivm, only: init_default_depac_config_rivm,&
       finalize_default_depac_config_rivm, default_depac_setup
 
-   implicit none (type, external)
+   implicit none
    private
    public :: collect_depac_tests
 contains

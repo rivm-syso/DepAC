@@ -4,7 +4,7 @@ module m_test_rc_gw
     use m_test_gw_param, only: collect_gw_param_tests
 
 
-    implicit none (type, external)
+    implicit none
     private
     public :: collect_rc_gw_tests
     contains

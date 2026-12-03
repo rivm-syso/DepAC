@@ -13,7 +13,7 @@ module m_gstom_default
     use c_depac_param_types, only: depac_gstom_param
     use t_depac_setup, only: depac_setup
     use t_depac_context, only: depac_context
-    implicit none (type, external)
+    implicit none
     private
     public :: gstom_default
 

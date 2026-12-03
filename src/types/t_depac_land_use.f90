@@ -13,7 +13,7 @@
 module t_depac_land_use
    use c_depac_core, only: depac_land_use_core
 
-   implicit none (type, external)
+   implicit none
    private
    public :: depac_land_use, depac_stomatal_params, depac_rc_r_params
 

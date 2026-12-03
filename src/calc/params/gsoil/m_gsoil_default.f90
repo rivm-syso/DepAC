@@ -15,7 +15,7 @@ module m_gsoil_default
    use t_depac_setup, only: depac_setup
    use t_depac_context, only: depac_context
    use m_helpers, only: missing
-   implicit none (type, external)
+   implicit none
    private
    public :: gsoil_default
 

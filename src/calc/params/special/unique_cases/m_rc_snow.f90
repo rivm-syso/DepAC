@@ -21,7 +21,7 @@ module m_rc_snow
    use m_depac_error, only: set_error
    use m_logger, only: log_error
 
-   implicit none (type, external)
+   implicit none
    private
    public :: rc_snow
 contains

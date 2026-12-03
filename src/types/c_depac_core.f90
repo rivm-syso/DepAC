@@ -30,7 +30,7 @@ module c_depac_core
     use t_depac_meteorology_core, only: depac_meteorology_core
     use t_depac_output_core, only: depac_output_core
 
-    implicit none (type, external)
+    implicit none
     private
     public :: depac_component_core, depac_config_core, depac_error_core, &
               depac_land_use_core, depac_meteorology_core, depac_output_core

@@ -10,7 +10,7 @@
 !------------------------------------------------------------------------------
 !------------------------------------------------------------------------------
 module t_depac_state_core
-    implicit none (type, external)
+    implicit none
     public
 
     !> Type representing compensation point inputs for DEPAC calculations.
